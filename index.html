@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>지렁이 게임 (Snake)</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#121a33; --text:#e8ecff; --muted:#aab3df; }
+    * { box-sizing: border-box; }
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      background: radial-gradient(1200px 800px at 50% 20%, #1a2550, var(--bg));
+      color:var(--text); font-family: system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", sans-serif;
+      padding: 16px;
+    }
+    .wrap{
+      width:min(520px, 100%);
+      background: rgba(18,26,51,.75);
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 18px 60px rgba(0,0,0,.45);
+      backdrop-filter: blur(8px);
+    }
+    .top{
+      display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+      padding: 6px 6px 10px;
+    }
+    .title{ font-weight:800; letter-spacing:-.2px; }
+    .meta{ display:flex; gap:10px; color:var(--muted); font-size: 14px; }
+    .meta b{ color:var(--text); }
+    canvas{
+      width:100%;
+      aspect-ratio: 1 / 1;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.10);
+      display:block;
+      touch-action: none;
+    }
+    .row{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .btn{
+      appearance:none; border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 700;
+      cursor:pointer;
+      transition: transform .05s ease, background .2s ease;
+      user-select:none;
+    }
+    .btn:active{ transform: scale(.98); }
+    .btn:hover{ background: rgba(255,255,255,.10); }
+    .select{
+      flex:1;
+      min-width: 220px;
+      display:flex; align-items:center; gap:8px;
+      color: var(--muted);
+      font-size: 14px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      border-radius: 12px;
+    }
+    .select select{
+      flex:1;
+      border-radius: 12px;
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      outline:none;
+    }
+
+    input[type="color"]{
+      width: 56px;
+      height: 40px;
+      padding: 0;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      cursor: pointer;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper{ padding: 0; border-radius: 12px; }
+    input[type="color"]::-webkit-color-swatch{ border: none; border-radius: 10px; }
+    input[type="color"]::-moz-color-swatch{ border: none; border-radius: 10px; }
+    .hint{
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      padding: 0 6px;
+    }
+
+    /* 모바일 방향패드 */
+    .pad{
+      margin-top: 12px;
+      display:grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      user-select:none;
+    }
+    .pad .d{
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      font-weight: 900;
+      font-size: 18px;
+      display:flex; align-items:center; justify-content:center;
+      cursor:pointer;
+    }
+    .pad .d:active{ transform: scale(.98); }
+    .pad .empty{ opacity:0; pointer-events:none; }
+
+    /* 랭킹 모달 */
+    .modal{
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(0,0,0,.55);
+      backdrop-filter: blur(6px);
+      z-index: 50;
+    }
+    .modal.open{ display: flex; }
+    .modal-card{
+      width: min(520px, 100%);
+      background: rgba(18,26,51,.92);
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 18px;
+      box-shadow: 0 18px 60px rgba(0,0,0,.55);
+      padding: 14px;
+    }
+    .modal-top{
+      display:flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 6px 10px;
+    }
+    .modal-title{ font-weight: 900; letter-spacing: -.2px; }
+    .leader{
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .leader-row{
+      display:flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-top: 1px solid rgba(255,255,255,.08);
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .leader-row:first-child{ border-top: none; }
+    .leader-row b{ color: var(--text); }
+    .leader-empty{
+      padding: 14px 12px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="title">🪱 지렁이 게임</div>
+      <div class="meta">
+        <span>점수 <b id="score">0</b></span>
+        <span>최고 <b id="best">0</b></span>
+        <span>랭크 <b id="rank">-</b></span>
+      </div>
+    </div>
+
+    <canvas id="game" width="600" height="600" aria-label="지렁이 게임"></canvas>
+
+    <div class="row">
+      <button class="btn" id="start">시작/일시정지</button>
+      <button class="btn" id="restart">다시하기</button>
+      <button class="btn" id="ranking">랭킹</button>
+      <div class="select">
+        속도
+        <select id="speed">
+          <option value="160">느림</option>
+          <option value="130" selected>보통</option>
+          <option value="105">빠름</option>
+          <option value="85">매우 빠름</option>
+        </select>
+      </div>
+      <div class="select" style="min-width: 200px;">
+        색상
+        <input id="snakeColor" type="color" value="#e8ecff" aria-label="지렁이 색상 선택" />
+      </div>
+    </div>
+
+    <div class="pad" aria-label="방향 패드">
+      <div class="empty"></div>
+      <button class="d" data-dir="up">▲</button>
+      <div class="empty"></div>
+      <button class="d" data-dir="left">◀</button>
+      <button class="d" data-dir="down">▼</button>
+      <button class="d" data-dir="right">▶</button>
+    </div>
+
+    <div class="hint">
+      PC는 <b>방향키</b>, 모바일은 <b>버튼/스와이프</b>로 조작해요. <br/>
+      벽에 닿으면 게임오버, 몸에 부딪히면 게임오버!
+    </div>
+  </div>
+
+  <!-- 랭킹 모달 -->
+  <div class="modal" id="rankModal" role="dialog" aria-modal="true" aria-label="랭킹">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div class="modal-title">🏆 랭킹 TOP 10</div>
+        <button class="btn" id="closeRanking">닫기</button>
+      </div>
+      <div class="leader" id="leaderboard"></div>
+      <div class="hint" style="margin-top:10px;">
+        점수는 이 기기(브라우저)에 저장돼요. (로컬 저장)
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+
+  const scoreEl = document.getElementById('score');
+  const bestEl  = document.getElementById('best');
+  const startBtn = document.getElementById('start');
+  const restartBtn = document.getElementById('restart');
+  const speedSel = document.getElementById('speed');
+  const snakeColorInput = document.getElementById('snakeColor');
+  const rankEl = document.getElementById('rank');
+  const rankingBtn = document.getElementById('ranking');
+  const rankModal = document.getElementById('rankModal');
+  const closeRankingBtn = document.getElementById('closeRanking');
+  const leaderboardEl = document.getElementById('leaderboard');
+
+  // 설정
+  const GRID = 16; // 16x16
+  const cell = canvas.width / GRID;
+
+  // 상태
+  let snake, dir, nextDir, food, score, best, running = false, dead = false;
+  // 메인 게임 루프(raf) 상태
+  let rafId = null;
+  let lastT = 0;
+  let accMs = 0;
+  let foodsEaten = 0; // 먹을수록 아주 조금씩 빨라지도록
+
+  // 폭죽(신기록) 효과
+  let fireworks = []; // {x,y,vx,vy,life,maxLife,size,hue}
+
+  // 설정 저장
+  const BEST_KEY = 'snake_best_v1';
+  const SCORES_KEY = 'snake_scores_v1';
+  const SNAKE_COLOR_KEY = 'snake_color_v1';
+
+  let snakeHex = String(localStorage.getItem(SNAKE_COLOR_KEY) || '#e8ecff');
+  // color input은 #RRGGBB 형태가 필요
+  if(!/^#([0-9a-fA-F]{6})$/.test(snakeHex)) snakeHex = '#e8ecff';
+  snakeColorInput.value = snakeHex;
+
+  function hexToRgb(hex){
+    const h = hex.replace('#','');
+    const r = parseInt(h.slice(0,2), 16);
+    const g = parseInt(h.slice(2,4), 16);
+    const b = parseInt(h.slice(4,6), 16);
+    return {r,g,b};
+  }
+  function rgbaFromHex(hex, a){
+    const {r,g,b} = hexToRgb(hex);
+    return `rgba(${r},${g},${b},${a})`;
+  }
+
+  best = Number(localStorage.getItem(BEST_KEY) || 0);
+  bestEl.textContent = best;
+
+  // 랭크(티어) 기준
+  const RANKS = [
+    { name: '새싹',   min: 0   },
+    { name: '초보',   min: 50  },
+    { name: '중수',   min: 120 },
+    { name: '고수',   min: 220 },
+    { name: '전설',   min: 400 },
+  ];
+
+  let recordedGameOver = false; // 게임오버 점수 1회만 기록
+
+  function getRankName(s){
+    let name = RANKS[0].name;
+    for(const r of RANKS){
+      if(s >= r.min) name = r.name;
+    }
+    return name;
+  }
+
+  function updateRankUI(){
+    rankEl.textContent = getRankName(score || 0);
+  }
+
+  function loadScores(){
+    try{
+      const raw = localStorage.getItem(SCORES_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveScores(arr){
+    localStorage.setItem(SCORES_KEY, JSON.stringify(arr));
+  }
+
+  function addScoreToLeaderboard(s){
+    if(!Number.isFinite(s) || s <= 0) return;
+    const now = new Date();
+    const stamp = now.toISOString();
+
+    const list = loadScores();
+    list.push({ score: s, at: stamp });
+    list.sort((a,b) => b.score - a.score || (a.at < b.at ? 1 : -1));
+
+    // TOP 10만 유지
+    const top = list.slice(0, 10);
+    saveScores(top);
+    renderLeaderboard();
+  }
+
+  function renderLeaderboard(){
+    const list = loadScores();
+    if(list.length === 0){
+      leaderboardEl.innerHTML = `<div class="leader-empty">아직 기록이 없어요. 한 판 달려보자! 🪱</div>`;
+      return;
+    }
+
+    const rows = list.map((it, idx) => {
+      const d = new Date(it.at);
+      const dateStr = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')} ` +
+                      `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+      const badge = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx+1}`;
+      return `
+        <div class="leader-row">
+          <span>${badge} <b>${it.score}</b>점 · <span style="color:var(--muted)">${getRankName(it.score)}</span></span>
+          <span>${dateStr}</span>
+        </div>
+      `;
+    }).join('');
+
+    leaderboardEl.innerHTML = rows;
+  }
+
+  function openRanking(){
+    renderLeaderboard();
+    rankModal.classList.add('open');
+  }
+
+  function closeRanking(){
+    rankModal.classList.remove('open');
+  }
+
+  function reset() {
+    const mid = Math.floor(GRID / 2);
+    snake = [
+      {x: mid, y: mid},
+      {x: mid-1, y: mid},
+      {x: mid-2, y: mid},
+    ];
+    dir = {x: 1, y: 0};
+    nextDir = {x: 1, y: 0};
+    score = 0;
+    scoreEl.textContent = score;
+    updateRankUI();
+    foodsEaten = 0;
+    dead = false;
+    recordedGameOver = false;
+    updateRankUI();
+    placeFood();
+    draw();
+  }
+
+  function placeFood() {
+    while(true){
+      const fx = Math.floor(Math.random() * GRID);
+      const fy = Math.floor(Math.random() * GRID);
+      const hit = snake.some(s => s.x === fx && s.y === fy);
+      if(!hit){ food = {x: fx, y: fy}; break; }
+    }
+  }
+
+  function setDir(nx, ny){
+    // 반대방향(즉시 유턴) 방지
+    if (nx === -dir.x && ny === -dir.y) return;
+    nextDir = {x: nx, y: ny};
+  }
+
+  function handleGameOver(){
+    dead = true;
+    running = false;
+    accMs = 0;
+    if(!recordedGameOver){
+      recordedGameOver = true;
+      addScoreToLeaderboard(score);
+    }
+  }
+
+  function step(){
+    if(dead) return;
+
+    dir = nextDir;
+
+    const head = snake[0];
+    let nx = head.x + dir.x;
+    let ny = head.y + dir.y;
+    // 벽 충돌(게임오버)
+    if(nx < 0 || nx >= GRID || ny < 0 || ny >= GRID){
+      handleGameOver();
+      return;
+    }
+
+    const newHead = {x: nx, y: ny};
+
+    // 자기 몸 충돌
+    if(snake.some((seg, i) => i !== 0 && seg.x === newHead.x && seg.y === newHead.y)){
+      handleGameOver();
+      return;
+    }
+
+    snake.unshift(newHead);
+
+    // 먹이
+    if(newHead.x === food.x && newHead.y === food.y){
+      foodsEaten += 1;
+      score += 10;
+      scoreEl.textContent = score;
+      if(score > best){
+        const prevBest = best;
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem(BEST_KEY, String(best));
+        if(best > prevBest){
+          celebrateNewBest();
+        }
+      }
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    // draw는 RAF 루프에서 처리
+  }
+
+  function draw(isGameOver=false){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    // 그리드
+    ctx.save();
+    ctx.globalAlpha = 0.18;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    for(let i=1;i<GRID;i++){
+      ctx.beginPath();
+      ctx.moveTo(i*cell, 0);
+      ctx.lineTo(i*cell, canvas.height);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i*cell);
+      ctx.lineTo(canvas.width, i*cell);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // 먹이
+    drawFood(food.x, food.y);
+
+    // 지렁이(이어진 몸통)
+    drawSnake();
+
+    if(!running && !dead){
+      overlayText('시작 버튼 또는 Space', '방향키/스와이프로 이동');
+    }
+    if(isGameOver){
+      overlayText('게임 오버', '다시하기 버튼을 눌러주세요');
+    }
+
+    // 폭죽은 항상 가장 위에
+    drawFireworks();
+  }
+
+  function drawFood(x, y){
+    const pad = 4;
+    const rw = cell - pad*2;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    ctx.beginPath();
+    ctx.arc(x*cell + cell/2, y*cell + cell/2, rw/2.2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = 'rgba(255,255,255,1)';
+    ctx.beginPath();
+    ctx.arc(x*cell + cell/2 - 6, y*cell + cell/2 - 6, rw/6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawSnake(){
+    if(!snake || snake.length === 0) return;
+
+    // 몸통: 칸 중심점을 이어 굵은 선으로 그려서 '이어진' 느낌을 만듭니다.
+    const pts = snake.map(s => ({
+      x: s.x * cell + cell / 2,
+      y: s.y * cell + cell / 2,
+    }));
+
+    ctx.save();
+
+    // 바깥 몸통
+    ctx.lineWidth = cell * 0.78;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rgbaFromHex(snakeHex, 0.90);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+
+    // 안쪽 하이라이트(살짝 윤기)
+    ctx.lineWidth = cell * 0.34;
+    ctx.strokeStyle = 'rgba(255,255,255,.20)';
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for(let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.stroke();
+
+    ctx.restore();
+
+    // 머리(눈 표시)
+    drawHead(snake[0].x, snake[0].y);
+  }
+
+  function drawHead(x, y){
+    const cx = x * cell + cell / 2;
+    const cy = y * cell + cell / 2;
+    const r  = cell * 0.42;
+
+    ctx.save();
+
+    // 머리
+    ctx.fillStyle = rgbaFromHex(snakeHex, 0.98);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 하이라이트
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = 'rgba(255,255,255,1)';
+    ctx.beginPath();
+    ctx.arc(cx - r * 0.25, cy - r * 0.35, r * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // 눈(진행 방향 기준)
+    const px = -dir.y; // 수직 벡터
+    const py =  dir.x;
+    const eyeSep = r * 0.55;
+    const eyeFwd = r * 0.25;
+    const ex1 = cx + px * (eyeSep * 0.5) + dir.x * eyeFwd;
+    const ey1 = cy + py * (eyeSep * 0.5) + dir.y * eyeFwd;
+    const ex2 = cx - px * (eyeSep * 0.5) + dir.x * eyeFwd;
+    const ey2 = cy - py * (eyeSep * 0.5) + dir.y * eyeFwd;
+    const er = r * 0.18;
+
+    ctx.fillStyle = 'rgba(12,16,32,.9)';
+    ctx.beginPath();
+    ctx.arc(ex1, ey1, er, 0, Math.PI * 2);
+    ctx.arc(ex2, ey2, er, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function roundRectFill(x,y,w,h,r){
+    const rr = Math.min(r, w/2, h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+rr, y);
+    ctx.arcTo(x+w, y, x+w, y+h, rr);
+    ctx.arcTo(x+w, y+h, x, y+h, rr);
+    ctx.arcTo(x, y+h, x, y, rr);
+    ctx.arcTo(x, y, x+w, y, rr);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function overlayText(line1, line2){
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,.45)';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    ctx.fillStyle = 'rgba(255,255,255,.95)';
+    ctx.font = '800 42px system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(line1, canvas.width/2, canvas.height/2 - 18);
+
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    ctx.font = '600 20px system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", sans-serif';
+    ctx.fillText(line2, canvas.width/2, canvas.height/2 + 26);
+    ctx.restore();
+  }
+
+  // ===== 폭죽(신기록) =====
+  function celebrateNewBest(){
+    // 4~6번 랜덤 폭죽
+    const bursts = 4 + Math.floor(Math.random() * 3);
+    for(let b=0;b<bursts;b++){
+      const x = canvas.width  * (0.2 + Math.random() * 0.6);
+      const y = canvas.height * (0.18 + Math.random() * 0.45);
+      spawnBurst(x, y);
+    }
+    ensureRaf();
+  }
+
+  function spawnBurst(x, y){
+    const count = 26 + Math.floor(Math.random() * 18);
+    const baseHue = Math.floor(Math.random() * 360);
+    for(let i=0;i<count;i++){
+      const a = (Math.PI * 2) * (i / count) + (Math.random() - 0.5) * 0.25;
+      const sp = 180 + Math.random() * 260;
+      fireworks.push({
+        x, y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 0,
+        maxLife: 0.9 + Math.random() * 0.7,
+        size: 2 + Math.random() * 3.5,
+        hue: (baseHue + Math.random() * 80) % 360,
+      });
+    }
+  }
+
+  function updateFireworks(dt){
+    if(fireworks.length === 0) return;
+
+    const g = 520; // gravity
+    for(const p of fireworks){
+      p.life += dt;
+      p.vx *= Math.pow(0.98, dt * 60);
+      p.vy = p.vy * Math.pow(0.98, dt * 60) + g * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    fireworks = fireworks.filter(p => p.life < p.maxLife);
+  }
+
+  function drawFireworks(){
+    if(fireworks.length === 0) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    for(const p of fireworks){
+      const t = p.life / p.maxLife;
+      const a = Math.max(0, 1 - t);
+      const r = p.size * (1 + t * 0.7);
+
+      // 밝은 컬러(HSL)
+      ctx.fillStyle = `hsla(${p.hue}, 95%, 65%, ${a})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 꼬리(살짝)
+      ctx.globalAlpha = a * 0.35;
+      ctx.strokeStyle = `hsla(${p.hue}, 95%, 70%, 1)`;
+      ctx.lineWidth = Math.max(1, r * 0.45);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.02, p.y - p.vy * 0.02);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.restore();
+  }
+
+  function effectiveInterval(){
+    // 16x16에서는 체감 난이도가 낮아지기 쉬워서,
+    // 먹을수록 3ms씩(최대 60ms까지) 살짝 가속되게 설정
+    const base = Number(speedSel.value);
+    return Math.max(60, base - foodsEaten * 3);
+  }
+
+  function ensureRaf(){
+    if(rafId) return;
+    lastT = performance.now();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function tick(t){
+    const dt = Math.min(0.05, (t - lastT) / 1000); // 최대 50ms로 클램프
+    lastT = t;
+
+    // 이동 업데이트(고정 간격)
+    if(running && !dead){
+      accMs += dt * 1000;
+      let interval = effectiveInterval();
+      // interval이 프레임 중에 바뀌어도 안전하게
+      while(accMs >= interval && running && !dead){
+        step();
+        accMs -= interval;
+        interval = effectiveInterval();
+      }
+    } else {
+      // 일시정지/게임오버 상태에서 누적 시간 리셋
+      accMs = 0;
+    }
+
+    // 폭죽 업데이트
+    updateFireworks(dt);
+
+    // 렌더
+    draw(dead);
+
+    // 계속 돌릴지 결정
+    if(running || fireworks.length > 0){
+      rafId = requestAnimationFrame(tick);
+    } else {
+      rafId = null;
+    }
+  }
+
+  function toggleRun(){
+    if(dead){
+      reset();
+    }
+    running = !running;
+    if(running){
+      accMs = 0;
+      ensureRaf();
+    } else {
+      accMs = 0;
+    }
+    draw();
+  }
+
+  // 키보드
+  window.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if(k === 'ArrowUp') setDir(0,-1);
+    else if(k === 'ArrowDown') setDir(0,1);
+    else if(k === 'ArrowLeft') setDir(-1,0);
+    else if(k === 'ArrowRight') setDir(1,0);
+    else if(k === ' '){
+      e.preventDefault();
+      toggleRun();
+    } else if(k.toLowerCase() === 'r'){
+      reset();
+      running = false;
+      accMs = 0;
+      draw();
+    }
+  });
+
+  // 방향 패드
+  document.querySelectorAll('.pad .d').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const d = btn.dataset.dir;
+      if(d==='up') setDir(0,-1);
+      if(d==='down') setDir(0,1);
+      if(d==='left') setDir(-1,0);
+      if(d==='right') setDir(1,0);
+      if(!running && !dead) { running = true; accMs = 0; ensureRaf(); }
+      draw();
+    });
+  });
+
+  // 스와이프
+  let touchStart = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    touchStart = {x: e.clientX, y: e.clientY};
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if(!touchStart) return;
+    const dx = e.clientX - touchStart.x;
+    const dy = e.clientY - touchStart.y;
+    touchStart = null;
+
+    const ax = Math.abs(dx), ay = Math.abs(dy);
+    if(Math.max(ax,ay) < 16) return;
+
+    if(ax > ay){
+      setDir(dx > 0 ? 1 : -1, 0);
+    } else {
+      setDir(0, dy > 0 ? 1 : -1);
+    }
+    if(!running && !dead) { running = true; accMs = 0; ensureRaf(); }
+    draw();
+  });
+
+  // UI
+  startBtn.addEventListener('click', toggleRun);
+
+  rankingBtn.addEventListener('click', openRanking);
+  closeRankingBtn.addEventListener('click', closeRanking);
+  rankModal.addEventListener('click', (e) => {
+    if(e.target === rankModal) closeRanking();
+  });
+  window.addEventListener('keydown', (e) => {
+    if(e.key === 'Escape') closeRanking();
+  });
+
+  snakeColorInput.addEventListener('input', () => {
+    snakeHex = snakeColorInput.value;
+    localStorage.setItem(SNAKE_COLOR_KEY, snakeHex);
+    draw();
+  });
+  restartBtn.addEventListener('click', () => {
+    reset();
+    running = false;
+    accMs = 0;
+    draw();
+  });
+  speedSel.addEventListener('change', () => {
+    if(running){
+      accMs = 0;
+      ensureRaf();
+    }
+  });
+
+  // 초기화
+  reset();
+})();
+</script>
+</body>
+</html>
